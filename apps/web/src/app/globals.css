@@ -151,7 +151,21 @@ svg { width: 1.1em; height: 1.1em; flex: none; vertical-align: -.17em; }
 .popular button[aria-pressed="true"] { background: var(--ink); color: var(--white); border-color: var(--ink); }
 .result-count { color: var(--muted); font-weight: 800; font-size: .83rem; margin: .9rem 0 .5rem; }
 .program-grid { display: grid; list-style: none; padding: 0; margin: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; }
+.program-grid[data-refreshing="true"] { opacity: .55; pointer-events: none; }
 .program-card { background: var(--white); display: flex; flex-direction: column; position: relative; align-items: start; min-width: 0; padding: 1.1rem; }
+.skeleton-card { gap: .55rem; min-height: 17.5rem; pointer-events: none; }
+.skeleton-card .card-top { margin-bottom: .35rem; }
+.skeleton-block { display: block; border-radius: .45rem; background: var(--lilac); }
+.skeleton-icon { width: 2.45rem; height: 2.45rem; border-radius: .72rem; flex: none; }
+.skeleton-tag { width: 5.75rem; height: 1.35rem; border-radius: 5rem; }
+.skeleton-meta { width: 48%; height: .75rem; }
+.skeleton-meta.wide { width: 62%; margin-top: .2rem; }
+.skeleton-title { width: 88%; height: 1.25rem; border-radius: .4rem; }
+.skeleton-title.short { width: 60%; margin-bottom: .2rem; }
+.skeleton-line { width: 100%; height: .82rem; }
+.skeleton-line.medium { width: 90%; }
+.skeleton-line.short { width: 66%; margin-bottom: .35rem; }
+.skeleton-arrow { width: 2.3rem; height: 2.3rem; border-radius: 50%; margin-inline-start: auto; }
 .card-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .35rem; width: 100%; margin-bottom: .85rem; }
 .category-icon { display: grid; place-items: center; width: 2.45rem; height: 2.45rem; border-radius: .72rem; background: var(--lilac); color: var(--violet); flex: none; font-size: 1.13rem; }
 .category-icon[data-category="Health"], .category-icon[data-category="Disability"] { background: #eee4f9; color: #633b80; }
@@ -293,6 +307,8 @@ progress::-moz-progress-bar { background: #825697; }
   .hero-art { animation: art-in .7s .07s var(--ease) both; }
   .result { animation: arrive .26s var(--ease) both; }
   .featured-card, .program-card { transition: transform .25s var(--ease), border-color .25s, box-shadow .25s; }
+  .program-grid { transition: opacity .18s var(--ease); }
+  .skeleton-block { background: linear-gradient(90deg, var(--lilac) 25%, var(--line) 50%, var(--lilac) 75%); background-size: 200% 100%; animation: skeleton-shimmer 1.35s ease-in-out infinite; }
   .card-arrow, .button svg, button svg { transition: transform .25s var(--ease); }
   .button, button, .answer-options span { transition: background-color .2s, color .2s, border-color .2s; }
   .button:hover svg, button:hover svg { transform: translateX(.22rem); }
@@ -320,6 +336,7 @@ progress::-moz-progress-bar { background: #825697; }
 @keyframes arrive { from { opacity: 0; transform: translateY(.85rem); } to { opacity: 1; transform: none; } }
 @keyframes art-in { from { opacity: .55; transform: translateY(.6rem) scale(.985); } to { opacity: 1; transform: none; } }
 @keyframes approach { from { transform: translateY(.85rem); } to { transform: none; } }
+@keyframes skeleton-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 
 @media (max-width: 68rem) {
   .program-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }

@@ -20,6 +20,11 @@ import { classifyFreshness, resolveReviewDate } from "../lib/freshness";
 import { groupRegions } from "../lib/region-search";
 import { loadMoreLabelKey, shouldShowPaginationSummary } from "../lib/catalog-pagination";
 import {
+  SKELETON_CARD_COUNT,
+  isRefreshingPreviousResults,
+  resolveCatalogResultsView,
+} from "../lib/catalog-state";
+import {
   mergeBundlePrograms,
   searchBundlePrograms,
   REGIONAL_BUNDLES_CHANGED_EVENT,
@@ -93,7 +98,6 @@ const [facets, setFacets] =
     activeRequest.current?.abort("reset");
     nextFocus.current = null;
 
-    setResult(null);
     setLoading(true);
     setLoadingMore(false);
     setCloudError(false);
@@ -171,6 +175,7 @@ const [facets, setFacets] =
             return;
           }
 
+          setResult(null);
           setCloudError(true);
           setLoading(false);
         });
@@ -322,6 +327,16 @@ setFacets(page.facets);
   ].sort();
   const totalCount = displayResult?.total_count ?? 0;
   const catalogCount = displayResult?.catalog_count ?? 0;
+  const resultsView = resolveCatalogResultsView({
+    loading,
+    cloudError,
+    bundleOnly,
+    resultCount: results.length,
+  });
+  const refreshingResults = isRefreshingPreviousResults({
+    loading,
+    resultCount: results.length,
+  });
 
 
   return (
@@ -353,7 +368,7 @@ setFacets(page.facets);
           {(query || region || category || checksOnly) && <button className="text-button" type="button" onClick={() => change(defaults)}>{t("catalog.clear_filters")}</button>}
         </div>
       </div>
-      <div className="catalog-results">
+      <div className="catalog-results" aria-busy={loading}>
         {bundleOnly && (
           <div className="checker-message" role="status">
             <span>Offline: showing verified regional bundle programs. The online directory is unreachable.</span>{" "}
@@ -402,7 +417,29 @@ setFacets(page.facets);
     ? t("catalog.unavailable")
     : `${totalCount} ${totalCount === 1 ? t("catalog.program_singular") : t("catalog.program_plural")}`}
         </p>
-       {!loading && (!cloudError || bundleOnly) && results.length === 0 ? (
+        {resultsView === "skeleton" && (
+          <ul className="program-grid" aria-hidden="true">
+            {Array.from({ length: SKELETON_CARD_COUNT }, (_, index) => (
+              <li className="panel program-card skeleton-card" key={index}>
+                <div className="card-top">
+                  <span className="skeleton-block skeleton-icon" />
+                  <span className="skeleton-block skeleton-tag" />
+                </div>
+                <span className="skeleton-block skeleton-meta" />
+                <span className="skeleton-block skeleton-title" />
+                <span className="skeleton-block skeleton-title short" />
+                <span className="skeleton-block skeleton-line" />
+                <span className="skeleton-block skeleton-line medium" />
+                <span className="skeleton-block skeleton-line short" />
+                <span className="skeleton-block skeleton-meta wide" />
+                <div className="card-actions">
+                  <span className="skeleton-block skeleton-arrow" />
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        {resultsView === "empty" && (
           <div className="panel empty">
             <CategoryIcon category="" />
             <h3>{catalogCount === 0 ? t("catalog.empty_title") : t("catalog.empty_filtered_title")}</h3>
@@ -411,9 +448,10 @@ setFacets(page.facets);
               ? <Link className="button secondary" href={workspaceKey ? "/workspace/" : "/#checks"}>{t(workspaceKey ? "catalog.open_workspace" : "nav.private_checks")}</Link>
               : <button className="secondary" type="button" onClick={() => change(defaults)}>{t("catalog.reset_search")}</button>}
           </div>
-        ) : (
+        )}
+        {resultsView === "results" && (
           <>
-            <ul className="program-grid" ref={grid}>
+            <ul className="program-grid" ref={grid} data-refreshing={refreshingResults ? "true" : undefined}>
               {results.map((program) => {
                 const rpInputs = (program.rulepack_spec as { inputs?: unknown } | undefined)?.inputs;
                 const qs = program.questions_spec;
