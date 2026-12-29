@@ -23,6 +23,8 @@ import {
   SKELETON_CARD_COUNT,
   isRefreshingPreviousResults,
   resolveCatalogResultsView,
+  resolveDisplayedFilters,
+  type LoadedCatalogResult,
 } from "../lib/catalog-state";
 import {
   mergeBundlePrograms,
@@ -59,8 +61,9 @@ export function Catalog() {
   const [filters, setFilters] = useState<Filters>(defaults);
   const [ready, setReady] = useState(false);
 
-  const [result, setResult] =
-    useState<ProgramSearchResult | null>(null);
+  const [loadedResult, setLoadedResult] =
+    useState<LoadedCatalogResult<ProgramSearchResult> | null>(null);
+  const result = loadedResult?.result ?? null;
 const [facets, setFacets] =
   useState<ProgramSearchFacets>({
     regions: [],
@@ -143,11 +146,12 @@ const [facets, setFacets] =
     setCloudError(false);
     setUsingCachedFallback(false);
 
+    const snapshot = { ...filters };
     const searchParams = {
-      query: filters.query,
-      region: filters.region,
-      category: filters.category,
-      hasCheck: filters.checksOnly,
+      query: snapshot.query,
+      region: snapshot.region,
+      category: snapshot.category,
+      hasCheck: snapshot.checksOnly,
       limit: pageSize,
     };
 
@@ -157,7 +161,7 @@ const [facets, setFacets] =
           if (controller.signal.aborted) return;
 
           if (!page.fromCache) saveCachedCatalogSearch(searchParams, page);
-          setResult(page);
+          setLoadedResult({ result: page, filters: snapshot });
           setFacets(page.facets);
           setUsingCachedFallback(Boolean(page.fromCache));
           setLoading(false);
@@ -167,7 +171,7 @@ const [facets, setFacets] =
 
           const cached = loadCachedCatalogSearch(searchParams);
           if (cached) {
-            setResult(cached);
+            setLoadedResult({ result: cached, filters: snapshot });
             setFacets(cached.facets);
             setUsingCachedFallback(true);
             setCloudError(false);
@@ -175,7 +179,7 @@ const [facets, setFacets] =
             return;
           }
 
-          setResult(null);
+          setLoadedResult(null);
           setCloudError(true);
           setLoading(false);
         });
@@ -231,12 +235,14 @@ const [facets, setFacets] =
     if (
       loading ||
       loadingMore ||
-      !result?.has_more ||
-      !result.next_cursor
+      !loadedResult?.result.has_more ||
+      !loadedResult.result.next_cursor
     ) {
       return;
     }
 
+    const currentLoaded = loadedResult.result;
+    const currentFilters = loadedResult.filters;
     const controller = new AbortController();
 
     activeRequest.current?.abort();
@@ -247,12 +253,12 @@ const [facets, setFacets] =
     try {
       const page = await searchLivePrograms(
         {
-          query: filters.query,
-          region: filters.region,
-          category: filters.category,
-          hasCheck: filters.checksOnly,
+          query: currentFilters.query,
+          region: currentFilters.region,
+          category: currentFilters.category,
+          hasCheck: currentFilters.checksOnly,
           limit: pageSize,
-          cursor: result.next_cursor,
+          cursor: currentLoaded.next_cursor,
         },
         controller.signal,
       );
@@ -261,15 +267,15 @@ const [facets, setFacets] =
 
       if (
         page.has_more &&
-        page.next_cursor?.id === result.next_cursor.id &&
+        page.next_cursor?.id === currentLoaded.next_cursor?.id &&
         page.next_cursor?.published_at ===
-          result.next_cursor.published_at
+          currentLoaded.next_cursor?.published_at
       ) {
         throw new Error("Pagination cursor did not advance.");
       }
 
       const existingIds = new Set(
-        result.programs.map((program) => program.id),
+        currentLoaded.programs.map((program) => program.id),
       );
 
       const newPrograms = page.programs.filter(
@@ -277,16 +283,19 @@ const [facets, setFacets] =
       );
 
       if (newPrograms.length > 0) {
-        nextFocus.current = result.programs.length;
+        nextFocus.current = currentLoaded.programs.length;
       }
 
-      setResult({
-  ...page,
-  programs: [
-    ...result.programs,
-    ...newPrograms,
-  ],
-});
+      setLoadedResult({
+        result: {
+          ...page,
+          programs: [
+            ...currentLoaded.programs,
+            ...newPrograms,
+          ],
+        },
+        filters: currentFilters,
+      });
 
 setFacets(page.facets);
     } catch {
@@ -301,8 +310,14 @@ setFacets(page.facets);
   }
 
   const { query, region, category, checksOnly } = filters;
+  const displayedFilters = resolveDisplayedFilters(loadedResult, filters);
 
-  const bundleParams = { query, region, category, hasCheck: checksOnly };
+  const bundleParams = {
+    query: displayedFilters.query,
+    region: displayedFilters.region,
+    category: displayedFilters.category,
+    hasCheck: displayedFilters.checksOnly,
+  };
   const displayResult = result
     ? mergeBundlePrograms(result, bundles, bundleParams)
     : cloudError
@@ -464,7 +479,7 @@ setFacets(page.facets);
                 return (
                   <li className="panel program-card" key={program.id}>
                     <div className="card-top">
-                      <CategoryIcon category={category || program.category} />
+                      <CategoryIcon category={displayedFilters.category || program.category} />
                       <span className={program.hasCheck ? "tag check-tag" : "tag"}>
                         {program.hasCheck ? `${t("catalog.private_check_tag")} · ${questionCount}q` : t("catalog.guidance_badge")}
                       </span>
@@ -475,7 +490,7 @@ setFacets(page.facets);
                     <p className="card-meta">{program.region} <span aria-hidden="true">·</span> {program.category}</p>
                     <h3>
                       <Link
-                        href={programDetailHref(program.id, catalogReturnHref(filters))}
+                        href={programDetailHref(program.id, catalogReturnHref(displayedFilters))}
                         prefetch={false}
                       >
                         {program.title}

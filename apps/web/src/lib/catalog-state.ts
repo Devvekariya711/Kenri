@@ -10,11 +10,40 @@ export type CatalogResultsView =
   | "results"
   | "error";
 
+export interface CatalogFilterSnapshot {
+  query: string;
+  region: string;
+  category: string;
+  checksOnly: boolean;
+}
+
+/**
+ * Pairs a catalog response with the filter snapshot that produced it so
+ * retained cards, offline bundle merges, category icons, and detail return
+ * links stay consistent while a newer filter query is refreshing.
+ */
+export interface LoadedCatalogResult<TResult> {
+  result: TResult;
+  filters: CatalogFilterSnapshot;
+}
+
 export interface CatalogResultsViewInput {
   loading: boolean;
   cloudError: boolean;
   bundleOnly: boolean;
   resultCount: number;
+}
+
+/**
+ * Use the filters that produced the currently displayed result when one is
+ * retained; otherwise fall back to the active form filters (for example after
+ * an uncached error falls back to offline bundles).
+ */
+export function resolveDisplayedFilters<TResult>(
+  loaded: LoadedCatalogResult<TResult> | null,
+  currentFilters: CatalogFilterSnapshot,
+): CatalogFilterSnapshot {
+  return loaded ? loaded.filters : currentFilters;
 }
 
 /**
