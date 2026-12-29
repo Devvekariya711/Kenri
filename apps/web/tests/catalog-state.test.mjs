@@ -31,16 +31,21 @@ test("refresh with previous results keeps them visible and marks them refreshing
   assert.equal(isRefreshingPreviousResults({ loading: true, resultCount: 9 }), true);
 });
 
-test("retained results stay paired with their original filters during refresh", () => {
+test("retained results and offline fallback stay paired with their original filters during refresh", () => {
   const original = { query: "", region: "Example Region A", category: "Health", checksOnly: false };
+  const offline = { query: "", region: "Example Region B", category: "Families", checksOnly: true };
   const next = { query: "housing", region: "", category: "Housing", checksOnly: true };
 
   assert.deepEqual(
-    resolveDisplayedFilters({ result: { programs: [] }, filters: original }, next),
+    resolveDisplayedFilters({ result: { programs: [] }, filters: original }, next, offline),
     original,
   );
   assert.deepEqual(
-    resolveDisplayedFilters(null, next),
+    resolveDisplayedFilters(null, next, offline),
+    offline,
+  );
+  assert.deepEqual(
+    resolveDisplayedFilters(null, next, null),
     next,
   );
 });
@@ -59,6 +64,12 @@ test("settled states render empty, error, or results accurately", () => {
     resolveCatalogResultsView({ loading: false, cloudError: true, bundleOnly: true, resultCount: 2 }),
     "results",
   );
+  // While retrying from an offline bundle state, keep those offline cards visible.
+  assert.equal(
+    resolveCatalogResultsView({ loading: true, cloudError: false, bundleOnly: true, resultCount: 2 }),
+    "results",
+  );
+  assert.equal(isRefreshingPreviousResults({ loading: true, resultCount: 2 }), true);
   assert.equal(
     resolveCatalogResultsView({ loading: false, cloudError: false, bundleOnly: false, resultCount: 4 }),
     "results",
@@ -66,27 +77,31 @@ test("settled states render empty, error, or results accurately", () => {
   assert.equal(isRefreshingPreviousResults({ loading: false, resultCount: 4 }), false);
 });
 
-test("catalog pairs retained results with their original filters, preserves them while loading, clears on uncached error, and sets aria-busy", () => {
+test("catalog pairs retained results with original filters, blocks keyboard interaction with inert, retains offline fallback on retry, and sets aria-busy", () => {
   const ui = fs.readFileSync(catalogPath, "utf8");
   const resetBody = ui.match(/function resetResults\(\)\s*\{([\s\S]*?)\n  \}/)?.[1] ?? "";
 
   assert.ok(resetBody.length > 0, "resetResults() should exist");
   assert.doesNotMatch(resetBody, /setLoadedResult\(null\)/);
+  assert.doesNotMatch(resetBody, /setOfflineFilters\(null\)/);
   assert.doesNotMatch(resetBody, /setResult\(null\)/);
   assert.match(ui, /useState<LoadedCatalogResult<ProgramSearchResult> \| null>\(null\)/);
-  assert.match(ui, /resolveDisplayedFilters\(loadedResult, filters\)/);
-  assert.match(ui, /setLoadedResult\(\{ result: page, filters: snapshot \}\)/);
-  assert.match(ui, /setLoadedResult\(\{ result: cached, filters: snapshot \}\)/);
+  assert.match(ui, /useState<CatalogFilterSnapshot \| null>\(null\)/);
+  assert.match(ui, /resolveDisplayedFilters\(loadedResult, filters, offlineFilters\)/);
+  assert.match(ui, /const showOfflineFallback = Boolean\(cloudError \|\| offlineFilters\);/);
+  assert.match(ui, /const bundleOnly = Boolean\(showOfflineFallback && displayResult && displayResult\.programs\.length > 0\);/);
+  assert.match(ui, /setLoadedResult\(\{ result: page, filters: snapshot \}\);\s+setOfflineFilters\(null\);/);
+  assert.match(ui, /setLoadedResult\(\{ result: cached, filters: snapshot \}\);\s+setOfflineFilters\(null\);/);
+  assert.match(ui, /setLoadedResult\(null\);\s+setOfflineFilters\(snapshot\);\s+setCloudError\(true\);/);
   assert.match(ui, /CategoryIcon category=\{displayedFilters\.category \|\| program\.category\}/);
   assert.match(ui, /catalogReturnHref\(displayedFilters\)/);
   assert.match(ui, /aria-busy=\{loading\}/);
   assert.match(ui, /resolveCatalogResultsView\(/);
   assert.match(ui, /isRefreshingPreviousResults\(/);
   assert.match(ui, /data-refreshing=\{refreshingResults \? "true" : undefined\}/);
+  assert.match(ui, /inert=\{refreshingResults \|\| undefined\}/);
   assert.match(ui, /aria-hidden="true"/);
   assert.match(ui, /SKELETON_CARD_COUNT/);
-  // Uncached error clears stale results so old query cards are not shown beneath an error alert.
-  assert.match(ui, /setLoadedResult\(null\);\s+setCloudError\(true\);/);
 });
 
 test("skeleton shimmer and refresh dimming respect prefers-reduced-motion", () => {

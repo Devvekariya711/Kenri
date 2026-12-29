@@ -24,6 +24,7 @@ import {
   isRefreshingPreviousResults,
   resolveCatalogResultsView,
   resolveDisplayedFilters,
+  type CatalogFilterSnapshot,
   type LoadedCatalogResult,
 } from "../lib/catalog-state";
 import {
@@ -64,6 +65,8 @@ export function Catalog() {
   const [loadedResult, setLoadedResult] =
     useState<LoadedCatalogResult<ProgramSearchResult> | null>(null);
   const result = loadedResult?.result ?? null;
+  const [offlineFilters, setOfflineFilters] =
+    useState<CatalogFilterSnapshot | null>(null);
 const [facets, setFacets] =
   useState<ProgramSearchFacets>({
     regions: [],
@@ -162,6 +165,7 @@ const [facets, setFacets] =
 
           if (!page.fromCache) saveCachedCatalogSearch(searchParams, page);
           setLoadedResult({ result: page, filters: snapshot });
+          setOfflineFilters(null);
           setFacets(page.facets);
           setUsingCachedFallback(Boolean(page.fromCache));
           setLoading(false);
@@ -172,6 +176,7 @@ const [facets, setFacets] =
           const cached = loadCachedCatalogSearch(searchParams);
           if (cached) {
             setLoadedResult({ result: cached, filters: snapshot });
+            setOfflineFilters(null);
             setFacets(cached.facets);
             setUsingCachedFallback(true);
             setCloudError(false);
@@ -180,6 +185,7 @@ const [facets, setFacets] =
           }
 
           setLoadedResult(null);
+          setOfflineFilters(snapshot);
           setCloudError(true);
           setLoading(false);
         });
@@ -310,7 +316,7 @@ setFacets(page.facets);
   }
 
   const { query, region, category, checksOnly } = filters;
-  const displayedFilters = resolveDisplayedFilters(loadedResult, filters);
+  const displayedFilters = resolveDisplayedFilters(loadedResult, filters, offlineFilters);
 
   const bundleParams = {
     query: displayedFilters.query,
@@ -318,12 +324,13 @@ setFacets(page.facets);
     category: displayedFilters.category,
     hasCheck: displayedFilters.checksOnly,
   };
+  const showOfflineFallback = Boolean(cloudError || offlineFilters);
   const displayResult = result
     ? mergeBundlePrograms(result, bundles, bundleParams)
-    : cloudError
+    : showOfflineFallback
       ? searchBundlePrograms(bundles, bundleParams)
       : null;
-  const bundleOnly = Boolean(cloudError && displayResult && displayResult.programs.length > 0);
+  const bundleOnly = Boolean(showOfflineFallback && displayResult && displayResult.programs.length > 0);
   const displayFacets = displayResult?.facets ?? facets;
 
   const results = (displayResult?.programs ?? []).map((program) => ({
@@ -466,7 +473,12 @@ setFacets(page.facets);
         )}
         {resultsView === "results" && (
           <>
-            <ul className="program-grid" ref={grid} data-refreshing={refreshingResults ? "true" : undefined}>
+            <ul
+              className="program-grid"
+              ref={grid}
+              data-refreshing={refreshingResults ? "true" : undefined}
+              inert={refreshingResults || undefined}
+            >
               {results.map((program) => {
                 const rpInputs = (program.rulepack_spec as { inputs?: unknown } | undefined)?.inputs;
                 const qs = program.questions_spec;

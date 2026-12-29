@@ -36,14 +36,15 @@ export interface CatalogResultsViewInput {
 
 /**
  * Use the filters that produced the currently displayed result when one is
- * retained; otherwise fall back to the active form filters (for example after
- * an uncached error falls back to offline bundles).
+ * retained (online/cached result or offline bundle fallback); otherwise fall
+ * back to the active form filters.
  */
 export function resolveDisplayedFilters<TResult>(
   loaded: LoadedCatalogResult<TResult> | null,
   currentFilters: CatalogFilterSnapshot,
+  offlineFilters: CatalogFilterSnapshot | null = null,
 ): CatalogFilterSnapshot {
-  return loaded ? loaded.filters : currentFilters;
+  return loaded?.filters ?? offlineFilters ?? currentFilters;
 }
 
 /**
