@@ -17,6 +17,16 @@ Discover benefits, scholarships, healthcare, and social support worldwide. Check
 
 </div>
 
+> **Contributor fork** · [Devvekariya711/Kenri](https://github.com/Devvekariya711/Kenri) tracks [SynthReaper/Kenri](https://github.com/SynthReaper/Kenri). The portal, verification badge and releases above refer to the upstream project.
+
+| Working on | Start here | Check from the repository root |
+| --- | --- | --- |
+| Catalog loading and filtering | [Web app](apps/web) | `pnpm --dir apps/web test` |
+| Project documentation | [Contributor guide](CONTRIBUTING.md) | `node scripts/check-doc-links.mjs` |
+| Program data | [Rulepacks](rulepacks) | `go run ./tools/rulepack-lint ./rulepacks` |
+
+For catalog changes, try a slow response, a failed refresh and a genuinely empty result. Use synthetic data in screenshots. For upstream submissions, branch from upstream main, link your assigned issue and follow the [pull request template](.github/PULL_REQUEST_TEMPLATE.md).
+
 ---
 
 <p align="center">
