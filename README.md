@@ -55,6 +55,8 @@ Most eligibility portals collect sensitive household answers on remote servers a
 | `needs_info` | Missing or blank inputs prevent a final decision; Kenri lists exact `missing_inputs` and counterfactual hints. |
 | `not_in_force` | The check date falls outside the rulepack's effective window or past its `review_by` deadline. |
 
+![For a single required yes or no condition with no exclusions, yes yields eligible, no yields ineligible, and a blank answer yields needs_info.](docs/visuals/eligibility-example.svg)
+
 ### Walk through a check
 
 Open any published program with an eligibility check from the directory (`/programs/detail?id=...`). Start with the blank form, test synthetic answers, and inspect met conditions vs `missing_inputs`. Clicking **Clear answers** resets the form and result, and evaluation automatically disables after a rulepack's `review_by` date while keeping official agency links visible.
